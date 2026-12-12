@@ -40,6 +40,140 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $statement = $mysqli->prepare('UPDATE server_ship_shop SET active = 0 WHERE shipID = ?');
     $statement->bind_param('i', $shipId);
     $notice = $statement->execute() ? 'Ship removed from shop.' : 'Ship could not be removed.';
+  } elseif ($notice === '' && $action === 'grant_currency') {
+    $targetId = (int)($_POST['playerId'] ?? 0);
+    $currency = ($_POST['currency'] ?? '') === 'credits' ? 'credits' : 'uridium';
+    $rawAmount = $_POST['amount'] ?? '';
+    $amount = filter_var($rawAmount, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000000000]]);
+    if ($targetId > 0 && $targetId !== (int)$player['userId'] && $amount !== false) {
+      $mysqli->begin_transaction();
+      try {
+        $statement = $mysqli->prepare('SELECT data FROM player_accounts WHERE userId = ? FOR UPDATE');
+        $statement->bind_param('i', $targetId);
+        $statement->execute();
+        $account = $statement->get_result()->fetch_assoc();
+        $accountData = $account ? json_decode($account['data']) : null;
+        if (!$accountData || !isset($accountData->$currency) || !is_numeric($accountData->$currency)) {
+          throw new RuntimeException('Player account data is missing or invalid.');
+        }
+        $accountData->$currency = min(9000000000000000, (int)$accountData->$currency + $amount);
+        $encodedData = json_encode($accountData, JSON_UNESCAPED_UNICODE);
+        $update = $mysqli->prepare('UPDATE player_accounts SET data = ? WHERE userId = ?');
+        $update->bind_param('si', $encodedData, $targetId);
+        if (!$update->execute()) {
+          throw new RuntimeException('Currency update failed.');
+        }
+        $mysqli->commit();
+        $notice = number_format($amount).' '.strtoupper($currency).' granted to player #'.$targetId.'.';
+        Socket::Send('BuyItem', ['UserId' => $targetId, 'ItemType' => 'currency', 'DataType' => $currency === 'uridium' ? 0 : 1, 'Amount' => -$amount]);
+      } catch (Throwable $error) {
+        $mysqli->rollback();
+        $notice = 'Currency could not be granted: '.$error->getMessage();
+      }
+    } else {
+      $notice = 'Choose a valid player and an amount between 1 and 1,000,000,000.';
+    }
+  } elseif ($notice === '' && $action === 'grant_equipment') {
+    $targetId = (int)($_POST['playerId'] ?? 0);
+    $grantShipId = (int)($_POST['shipId'] ?? 0);
+    $grantApis = isset($_POST['apis']);
+    $grantZeus = isset($_POST['zeus']);
+    $grantPet = isset($_POST['pet']);
+    if ($targetId > 0 && $targetId !== (int)$player['userId'] && ($grantShipId > 0 || $grantApis || $grantZeus || $grantPet)) {
+      $mysqli->begin_transaction();
+      try {
+        $statement = $mysqli->prepare('SELECT items FROM player_equipment WHERE userId = ? FOR UPDATE');
+        $statement->bind_param('i', $targetId);
+        $statement->execute();
+        $equipmentRow = $statement->get_result()->fetch_assoc();
+        $equipmentItems = $equipmentRow ? json_decode($equipmentRow['items']) : null;
+        if (!$equipmentItems) {
+          throw new RuntimeException('Player equipment data is missing or invalid.');
+        }
+        if (!isset($equipmentItems->ships) || !is_array($equipmentItems->ships)) {
+          $equipmentItems->ships = [];
+        }
+        if ($grantShipId > 0) {
+          $shipCheck = $mysqli->prepare('SELECT shipID FROM server_ships WHERE shipID = ? AND baseShipId > 0 LIMIT 1');
+          $shipCheck->bind_param('i', $grantShipId);
+          $shipCheck->execute();
+          if (!$shipCheck->get_result()->fetch_assoc()) {
+            throw new RuntimeException('Selected ship is not a grantable player ship.');
+          }
+          if (!in_array($grantShipId, array_map('intval', $equipmentItems->ships), true)) {
+            $equipmentItems->ships[] = $grantShipId;
+          }
+        }
+        if ($grantApis) $equipmentItems->apis = true;
+        if ($grantZeus) $equipmentItems->zeus = true;
+        if ($grantPet) $equipmentItems->pet = true;
+        $encodedItems = json_encode($equipmentItems, JSON_UNESCAPED_UNICODE);
+        $update = $mysqli->prepare('UPDATE player_equipment SET items = ? WHERE userId = ?');
+        $update->bind_param('si', $encodedItems, $targetId);
+        if (!$update->execute()) {
+          throw new RuntimeException('Equipment update failed.');
+        }
+        $mysqli->commit();
+        $notice = 'Equipment updated for player #'.$targetId.'. Ask them to re-enter the game to refresh their hangar.';
+        Socket::Send('BuyItem', ['UserId' => $targetId, 'ItemType' => 'drones', 'DataType' => 0, 'Amount' => 0]);
+      } catch (Throwable $error) {
+        $mysqli->rollback();
+        $notice = 'Equipment could not be granted: '.$error->getMessage();
+      }
+    } else {
+      $notice = 'Choose a player and at least one equipment reward.';
+    }
+  } elseif ($notice === '' && $action === 'grant_loadout') {
+    $targetId = (int)($_POST['playerId'] ?? 0);
+    $loadoutType = $_POST['loadoutType'] ?? '';
+    $rawCount = $_POST['count'] ?? '';
+    $count = filter_var($rawCount, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 20]]);
+    $loadoutItems = [
+      'lf3' => ['columns' => ['config1_lasers', 'config2_lasers'], 'capacity' => 'lasers', 'itemId' => 0],
+      'lf4' => ['columns' => ['config1_lasers', 'config2_lasers'], 'capacity' => 'lasers', 'itemId' => 140],
+      'bo2' => ['columns' => ['config1_generators', 'config2_generators'], 'capacity' => 'generators', 'itemId' => 40],
+      'g3n' => ['columns' => ['config1_generators', 'config2_generators'], 'capacity' => 'generators', 'itemId' => 100]
+    ];
+    if ($targetId > 0 && $targetId !== (int)$player['userId'] && $count !== false && isset($loadoutItems[$loadoutType])) {
+      $loadout = $loadoutItems[$loadoutType];
+      $mysqli->begin_transaction();
+      try {
+        $shipQuery = $mysqli->prepare('SELECT s.lasers, s.generators FROM player_accounts p INNER JOIN server_ships s ON s.shipID = p.shipId WHERE p.userId = ? FOR UPDATE');
+        $shipQuery->bind_param('i', $targetId);
+        $shipQuery->execute();
+        $capacity = $shipQuery->get_result()->fetch_assoc();
+        $equipmentQuery = $mysqli->prepare('SELECT config1_lasers, config2_lasers, config1_generators, config2_generators FROM player_equipment WHERE userId = ? FOR UPDATE');
+        $equipmentQuery->bind_param('i', $targetId);
+        $equipmentQuery->execute();
+        $loadoutRow = $equipmentQuery->get_result()->fetch_assoc();
+        if (!$capacity || !$loadoutRow) {
+          throw new RuntimeException('Player ship or equipment row is missing.');
+        }
+        $limit = max(0, (int)$capacity[$loadout['capacity']]);
+        $configArrays = [];
+        foreach ($loadout['columns'] as $column) {
+          $decoded = json_decode($loadoutRow[$column], true);
+          if (!is_array($decoded)) throw new RuntimeException('Player configuration is invalid.');
+          $configArrays[$column] = array_slice(array_values(array_map('intval', $decoded)), 0, $limit);
+          $addCount = min((int)$count, max(0, $limit - count($configArrays[$column])));
+          for ($i = 0; $i < $addCount; $i++) $configArrays[$column][] = $loadout['itemId'];
+        }
+        $firstColumn = $loadout['columns'][0];
+        $secondColumn = $loadout['columns'][1];
+        $firstJson = json_encode($configArrays[$firstColumn]);
+        $secondJson = json_encode($configArrays[$secondColumn]);
+        $update = $mysqli->prepare('UPDATE player_equipment SET '.$firstColumn.' = ?, '.$secondColumn.' = ? WHERE userId = ?');
+        $update->bind_param('ssi', $firstJson, $secondJson, $targetId);
+        if (!$update->execute()) throw new RuntimeException('Loadout update failed.');
+        $mysqli->commit();
+        $notice = strtoupper($loadoutType).' added to both configurations where slots were available. Player #'.$targetId.' must re-enter to refresh the loadout.';
+      } catch (Throwable $error) {
+        $mysqli->rollback();
+        $notice = 'Loadout could not be granted: '.$error->getMessage();
+      }
+    } else {
+      $notice = 'Choose a player, item and a count between 1 and 20.';
+    }
   } elseif ($notice === '' && $action === 'ban_player') {
     $targetId = (int)($_POST['playerId'] ?? 0);
     $typeId = ($_POST['banType'] ?? 'game') === 'chat' ? 0 : 1;
@@ -82,6 +216,7 @@ if ($announcementTable && $announcementTable->num_rows > 0) {
   $stats['announcements'] = (int)$mysqli->query('SELECT COUNT(*) AS total FROM server_announcements WHERE active = 1')->fetch_assoc()['total'];
 }
 $ships = $mysqli->query('SELECT shipID, name FROM server_ships WHERE baseShipId > 0 ORDER BY name ASC');
+$grantableShips = $mysqli->query('SELECT shipID, name FROM server_ships WHERE baseShipId > 0 ORDER BY name ASC');
 $listedShips = $mysqli->query("SHOW TABLES LIKE 'server_ship_shop'");
 $listedShips = ($listedShips && $listedShips->num_rows > 0) ? $mysqli->query('SELECT p.shipID, p.price, p.priceType, p.featured, s.name FROM server_ship_shop p INNER JOIN server_ships s ON s.shipID = p.shipID WHERE p.active = 1 ORDER BY p.featured DESC, s.name ASC') : false;
 $announcements = $mysqli->query("SHOW TABLES LIKE 'server_announcements'");
