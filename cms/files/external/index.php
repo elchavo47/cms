@@ -1,8 +1,19 @@
       <div id="main" class="index">
-        <div class="container container-center">
-          <div class="row form">
-            <div class="col l6 s12 offset-l3">
-              <div class="card">
+        <div class="container auth-layout">
+          <section class="auth-intro">
+            <span class="auth-kicker"><i></i> INDEPENDENT SPACE COMMAND</span>
+            <h1>THE GALAXY<br><em>IS YOURS.</em></h1>
+            <p>Choose your faction. Build your hangar. Write your name across the stars.</p>
+            <div class="auth-factions">
+              <div><img src="<?php echo DOMAIN; ?>do_img/global/companies/logo_1.png" alt="MMO"><span>MMO</span></div>
+              <div><img src="<?php echo DOMAIN; ?>do_img/global/companies/logo_2.png" alt="EIC"><span>EIC</span></div>
+              <div><img src="<?php echo DOMAIN; ?>do_img/global/companies/logo_3.png" alt="VRU"><span>VRU</span></div>
+            </div>
+            <div class="auth-footnote"><span>01</span> A new frontier awaits, pilot.</div>
+          </section>
+          <div class="auth-card">
+            <div class="auth-card-heading"><span class="eyebrow">PILOT ACCESS</span><h2>Enter the orbit</h2><p>Sign in or create your account to continue.</p></div>
+            <div class="card">
 
                 <ul class="tabs grey darken-3 tabs-fixed-width tab-demo z-depth-1">
                   <li class="tab"><a href="#login">LOG IN</a></li>
@@ -75,7 +86,6 @@
                 </div>
                 -->
               </div>
-           </div>
           </div>
         </div>
         <div id="modal" class="modal modal-fixed-footer">
