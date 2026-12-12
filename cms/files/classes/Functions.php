@@ -1799,6 +1799,17 @@ class Functions {
     return $rows;
   }
 
+  public static function CsrfToken() {
+    if (empty($_SESSION['csrf_token'])) {
+      $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+  }
+
+  public static function VerifyCsrfToken($token) {
+    return is_string($token) && hash_equals(Functions::CsrfToken(), $token);
+  }
+
 	public static function GetRankName($rankId) {
 		$array = [
 				'1' => 'Basic Space Pilot',
