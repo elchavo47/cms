@@ -1,4 +1,4 @@
-      <div id="main">
+      <div id="main" class="orbit-home">
         <div class="container">
           <div class="row">
             <?php require_once(INCLUDES . 'data.php'); ?>
@@ -12,7 +12,7 @@
             <?php } ?>
 
             <div class="col s12">
-              <div class="card white-text grey darken-4">
+              <div class="card white-text grey darken-4 orbit-profile">
                 <div class="row">
                   <div class="col s6">
                     <div class="padding-15">
