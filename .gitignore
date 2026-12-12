@@ -1,0 +1,13 @@
+cms/files/config.php
+cms/logs/
+cms/tools/
+cms/**/error_logs/
+cms/**/sessions/
+cms/**/*.log
+emulator/bin/
+emulator/obj/
+emulator/Run/*.pdb
+emulator/**/*.user
+emulator/**/*.suo
+.DS_Store
+Thumbs.db

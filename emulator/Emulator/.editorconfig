@@ -1,0 +1,4 @@
+﻿[*.cs]
+
+# CS2001: C:\Users\Samet\Desktop\DarkOrbit 10.0\Game\Objects\Players\Skills\Cyborg.cs' kaynak dosyası bulunamadı.
+dotnet_diagnostic.CS2001.severity = silent

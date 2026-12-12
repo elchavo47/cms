@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<Settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <GamePort>8080</GamePort>
+  <ChatPort>9338</ChatPort>
+  <SocketPort>4301</SocketPort>
+  <DatabaseHost>127.0.0.1</DatabaseHost>
+  <DatabaseUser>root</DatabaseUser>
+  <DatabasePassword />
+  <DatabaseName>darkorbit</DatabaseName>
+  <DatabasePort>3306</DatabasePort>
+  <CronEnabled>false</CronEnabled>
+  <ScheduledRestart>false</ScheduledRestart>
+  <CrashRestart>false</CrashRestart>
+  <CloseToTray>false</CloseToTray>
+  <CronUrl>http://127.0.0.1/cronjobs/ranking</CronUrl>
+  <CronMinutes>60</CronMinutes>
+  <RestartHours>6</RestartHours>
+</Settings>
