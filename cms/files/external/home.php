@@ -3,6 +3,14 @@
           <div class="row">
             <?php require_once(INCLUDES . 'data.php'); ?>
 
+            <?php $announcements = Functions::GetAnnouncements(3); if (count($announcements) > 0) { ?>
+            <div class="col s12"><div class="orbit-news-grid">
+              <?php foreach ($announcements as $announcement) { ?>
+              <article class="orbit-news orbit-news-<?php echo htmlspecialchars($announcement['level'], ENT_QUOTES, 'UTF-8'); ?>"><span class="eyebrow">SERVER BULLETIN</span><h3><?php echo htmlspecialchars($announcement['title'], ENT_QUOTES, 'UTF-8'); ?></h3><p><?php echo nl2br(htmlspecialchars($announcement['body'], ENT_QUOTES, 'UTF-8')); ?></p><small><?php echo htmlspecialchars($announcement['createdAt'], ENT_QUOTES, 'UTF-8'); ?></small></article>
+              <?php } ?>
+            </div></div>
+            <?php } ?>
+
             <div class="col s12">
               <div class="card white-text grey darken-4">
                 <div class="row">

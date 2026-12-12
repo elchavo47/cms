@@ -19,8 +19,8 @@
                   <div id="<?php echo $value; ?>">
                     <div class="row">
                       <?php foreach ($shop['items'] as $value2) { if ($value2['category'] == $value && $value2['active']) { ?>
-                      <div class="col m3 s2">
-                        <div id="item-<?php echo $value2['id']; ?>" class="card grey darken-3">
+                      <div class="col m3 s12">
+                        <div id="item-<?php echo htmlspecialchars((string)$value2['id'], ENT_QUOTES, 'UTF-8'); ?>" class="card orbit-shop-card grey darken-3">
                           <div class="card-image">
                             <img src="<?php echo DOMAIN; ?><?php echo $value2['image']; ?>">
                             <?php if ($value2['amount']) { ?>
@@ -28,7 +28,8 @@
                             <?php } ?>
                           </div>
                           <div class="card-content">
-                            <span class="card-title"><?php echo $value2['name']; ?></span>
+                            <span class="card-title"><?php echo htmlspecialchars($value2['name'], ENT_QUOTES, 'UTF-8'); ?></span>
+                            <?php if ($value2['category'] === 'ships') { ?><div class="orbit-ship-meta"><span>HP <?php echo number_format($value2['health']); ?></span><span>SPD <?php echo number_format($value2['speed']); ?></span><span>LAS <?php echo number_format($value2['lasers']); ?></span></div><?php } ?>
                             <p><span class="price"><?php echo number_format($value2['price'], 0, '.', '.'); ?></span> <?php echo ($value2['priceType'] == 'uridium' ? 'U' : 'C'); ?>.</p>
                             <?php if ($value2['amount']) { ?>
                             <div class="input-field">

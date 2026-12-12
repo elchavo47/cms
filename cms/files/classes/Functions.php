@@ -1213,7 +1213,17 @@ class Functions {
 
           $status = false;
 
-          if ($shop['items'][$itemId]['name'] == 'Apis') {
+          if (strpos((string)$itemId, 'ship_') === 0) {
+            $shipId = (int)$shop['items'][$itemId]['shipID'];
+            $ownedShips = is_array($items->ships ?? null) ? $items->ships : [];
+            if (!in_array($shipId, $ownedShips, true)) {
+              $ownedShips[] = $shipId;
+              $items->ships = $ownedShips;
+              $status = true;
+            } else {
+              $json['message'] = 'You already own this ship.';
+            }
+          } else if ($shop['items'][$itemId]['name'] == 'Apis') {
             if (!$items->apis) {
               $items->apis = true;
               $status = true;
@@ -1478,7 +1488,7 @@ class Functions {
   }
 
   public static function GetShop() {
-    return [
+    $shop = [
       'categories' => ['drones', 'extras'],
       'items' => [
         [
@@ -1513,6 +1523,27 @@ class Functions {
         ]
       ]
     ];
+
+    $mysqli = Database::GetInstance();
+    $table = $mysqli->query("SHOW TABLES LIKE 'server_ship_shop'");
+    if ($table && $table->num_rows > 0) {
+      $shop['categories'][] = 'ships';
+      $result = $mysqli->query('SELECT s.shipID, s.lootID, s.name, s.health, s.shield, s.speed, s.lasers, s.generators, p.price, p.priceType FROM server_ship_shop p INNER JOIN server_ships s ON s.shipID = p.shipID WHERE p.active = 1 ORDER BY p.featured DESC, s.name ASC');
+      if ($result) {
+        while ($ship = $result->fetch_assoc()) {
+          $shop['items']['ship_'.$ship['shipID']] = [
+            'id' => 'ship_'.$ship['shipID'], 'category' => 'ships', 'name' => $ship['name'],
+            'price' => (int)$ship['price'], 'priceType' => $ship['priceType'], 'amount' => false,
+            'image' => 'do_img/global/items/'.str_replace('_', '/', $ship['lootID']).'_top.png',
+            'lootID' => $ship['lootID'], 'shipID' => (int)$ship['shipID'],
+            'health' => (int)$ship['health'], 'shield' => (int)$ship['shield'], 'speed' => (int)$ship['speed'],
+            'lasers' => (int)$ship['lasers'], 'generators' => (int)$ship['generators'], 'active' => true
+          ];
+        }
+      }
+    }
+
+    return $shop;
   }
 
   public static function GetResetSkillCost($resetCount) {
@@ -1732,6 +1763,40 @@ class Functions {
     } else {
       return false;
     }
+  }
+
+  public static function IsAdmin() {
+    if (!Functions::IsLoggedIn()) {
+      return false;
+    }
+    $mysqli = Database::GetInstance();
+    $table = $mysqli->query("SHOW TABLES LIKE 'server_admins'");
+    if (!$table || $table->num_rows === 0) {
+      return false;
+    }
+    $player = Functions::GetPlayer();
+    $userId = (int)$player['userId'];
+    $statement = $mysqli->prepare('SELECT userId FROM server_admins WHERE userId = ? LIMIT 1');
+    $statement->bind_param('i', $userId);
+    $statement->execute();
+    return $statement->get_result()->num_rows === 1;
+  }
+
+  public static function GetAnnouncements($limit = 5) {
+    $mysqli = Database::GetInstance();
+    $limit = max(1, min(20, (int)$limit));
+    $table = $mysqli->query("SHOW TABLES LIKE 'server_announcements'");
+    if (!$table || $table->num_rows === 0) {
+      return [];
+    }
+    $rows = [];
+    $result = $mysqli->query('SELECT id, title, body, level, createdAt FROM server_announcements WHERE active = 1 ORDER BY createdAt DESC LIMIT '.$limit);
+    if ($result) {
+      while ($row = $result->fetch_assoc()) {
+        $rows[] = $row;
+      }
+    }
+    return $rows;
   }
 
 	public static function GetRankName($rankId) {

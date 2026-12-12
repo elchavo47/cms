@@ -6,6 +6,7 @@
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <link type="text/css" rel="stylesheet" href="<?php echo DOMAIN; ?>css/materialize.min.css"  media="screen,projection"/>
     <link type="text/css" rel="stylesheet" href="<?php echo DOMAIN; ?>css/style.css"/>
+    <link type="text/css" rel="stylesheet" href="<?php echo DOMAIN; ?>css/orbit-ui.css"/>
     <?php if (Functions::IsLoggedIn() && ((isset($page[0]) && $page[0] === 'company_select') || (isset($page[0]) && $page[0] === 'clan' && isset($page[1]) && $page[1] === 'company'))) { ?>
     <link type="text/css" rel="stylesheet" href="<?php echo DOMAIN; ?>css/company-select.css"/>
     <?php } ?>
@@ -48,6 +49,7 @@
             <li><a class="dropdown-trigger" href="#!" data-target="dropdown1">Hangar<i class="material-icons right">arrow_drop_down</i></a></li>
             <li><a class="dropdown-trigger" href="#!" data-target="dropdown2">Clan<i class="material-icons right">arrow_drop_down</i></a></li>
             <li><a href="<?php echo DOMAIN; ?>shop">Shop</a></li>
+            <?php if (Functions::IsAdmin()) { ?><li><a class="admin-link" href="<?php echo DOMAIN; ?>admin">Admin</a></li><?php } ?>
             <!--<li><a href="<?php echo DOMAIN; ?>donate">Donate</a></li>-->
             <li><a href="<?php echo DOMAIN; ?>settings">Settings</a></li>
             <li><a href="/api/logout">Logout</a></li>
